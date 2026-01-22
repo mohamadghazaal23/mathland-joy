@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MathLand Joy - عالم الرياضيات السعيدة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Tajawal', sans-serif;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            overscroll-behavior: none;
+        }
+        .animate-bounce-slow {
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .no-select {
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-pink-100 to-purple-100 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8">
+        <!-- سيتم تحميل المحتوى هنا بواسطة JavaScript -->
+    </div>
+
+    <script>
+        // نظام الحفظ البسيط
+        const SaveManager = {
+            saveKey: 'mathland_joy_save',
+            
+            save(gameState) {
+                try {
+                    const saveData = {
+                        ...gameState,
+                        savedAt: new Date().toISOString()
+                    };
+                    sessionStorage.setItem(this.saveKey, JSON.stringify(saveData));
+                    console.log('Game saved successfully');
+                    return true;
+                } catch (e) {
+                    console.log('Save failed:', e);
+                    return false;
+                }
+            },
+            
+            load() {
+                try {
+                    const savedData = sessionStorage.getItem(this.saveKey);
+                    if (savedData) {
+                        const gameState = JSON.parse(savedData);
+                        console.log('Game loaded successfully');
+                        return gameState;
+                    }
+                } catch (e) {
+                    console.log('Load failed:', e);
+                }
+                return null;
+            },
+            
+            clear() {
+                try {
+                    sessionStorage.removeItem(this.saveKey);
+                    return true;
+                } catch (e) {
+                    console.log('Clear failed:', e);
+                    return false;
+                }
+            }
+        };
+
+        // حالة اللعبة الأساسية
+        let gameState = {
+            currentState: 'gender',
+            playerData: { gender: '', name: '', age: '', level: '' },
+            gameStage: 0,
+            score: 0,
+            stars: 0,
+            gems: 0,
+            selectedAnswer: null,
+            showStory: false,
+            unlockedWorlds: [0]
+        };
+
+        // تحميل الحفظ عند بدء التشغيل
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedState = SaveManager.load();
+            if (savedState) {
+                // التحقق من صلاحية البيانات المحفوظة
+                if (savedState.unlockedWorlds && savedState.unlockedWorlds.length > 0) {
+                    gameState = savedState;
+                }
+            }
+            render();
+        });
+
+        // بيانات الممالك
+        const kingdoms = [
+            {
+                id: 0,
+                title: "غابة الأرقام 🌳",
+                description: "تعلم العدّ وترتيب الأرقام!",
+                icon: "🌳",
+                color: "bg-green-400",
+                activities: [
+                    { 
+                        question: "🍎🍎🍎 = ?", 
+                        correctAnswer: 3, 
+                        options: [2, 3, 4, 5],
+                        story: "الساحر المشاكس خبّى تفاحات الأرنب! ساعدنا نعدهم عشان نعرف كم بقي!",
+                        visual: "🍎🍎🍎"
+                    },
+                    { 
+                        question: "ترتيب الأرقام من الأصغر للأكبر: 3, 1, 4", 
+                        correctAnswer: "1, 3, 4", 
+                        options: ["1, 3, 4", "3, 1, 4", "4, 3, 1", "1, 4, 3"],
+                        story: "ساعد الأرنب يرتب أرقامه المفضلة!",
+                        visual: "1️⃣ 3️⃣ 4️⃣"
+                    }
+                ]
+            },
+            {
+                id: 1,
+                title: "نهر الجمع 🌊",
+                description: "اجمع الأشياء المتحركة!",
+                icon: "🌊",
+                color: "bg-blue-400",
+                activities: [
+                    { 
+                        question: "5 + 3 = ?", 
+                        correctAnswer: 8, 
+                        options: [7, 8, 9, 10],
+                        story: "القطة تريد عبور النهر! نحتاج نبني جسر من الألواح. كم لوح نحتاج؟",
+                        visual: "🪵🪵🪵🪵🪵 + 🪵🪵🪵 = ?"
+                    },
+                    { 
+                        question: "2 + 4 + 1 = ?", 
+                        correctAnswer: 7, 
+                        options: [6, 7, 8, 9],
+                        story: "السمكات تحب اللعب معًا! كم سمكة في المجموعة الآن؟",
+                        visual: "🐟🐟 + 🐟🐟🐟🐟 + 🐟 = ?"
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "جبل الطرح ⛰️",
+                description: "افهم النقص والإزالة!",
+                icon: "⛰️",
+                color: "bg-purple-400",
+                activities: [
+                    { 
+                        question: "10 - 4 = ?", 
+                        correctAnswer: 6, 
+                        options: [5, 6, 7, 8],
+                        story: "العصفور فقد بعض بالوناته! ساعدنا نحسب كم بقي معه.",
+                        visual: "🎈🎈🎈🎈🎈🎈🎈🎈🎈🎈 - 🎈🎈🎈🎈 = ?"
+                    },
+                    { 
+                        question: "8 - 3 - 2 = ?", 
+                        correctAnswer: 3, 
+                        options: [2, 3, 4, 5],
+                        story: "الطيور تطير بعيدًا! كم طائر بقي على الشجرة؟",
+                        visual: "🐦🐦🐦🐦🐦🐦🐦🐦 - 🐦🐦🐦 - 🐦🐦 = ?"
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "مدينة الضرب 🏙️",
+                description: "تعلم التجميع والتكرار!",
+                icon: "🏙️",
+                color: "bg-pink-400",
+                activities: [
+                    { 
+                        question: "3 × 4 = ?", 
+                        correctAnswer: 12, 
+                        options: [10, 12, 14, 16],
+                        story: "الساحر المشاكس خبّى هدايا الأطفال! كل صندوق فيه 4 ألعاب، وعندنا 3 صناديق. كم لعبة مخبّاة؟",
+                        visual: "🎁🎁🎁 (كل صندوق فيه 🧸🧸🧸🧸)"
+                    },
+                    { 
+                        question: "2 × 5 = ?", 
+                        correctAnswer: 10, 
+                        options: [8, 10, 12, 15],
+                        story: "كل طفل لديه 5 بالونات، وعندنا طفلين. كم بالون عند الجميع؟",
+                        visual: "👦: 🎈🎈🎈🎈🎈 + 👧: 🎈🎈🎈🎈🎈 = ?"
+                    }
+                ]
+            },
+            {
+                id: 4,
+                title: "مزرعة القسمة 🌾",
+                description: "تعلم التوزيع العادل!",
+                icon: "🌾",
+                color: "bg-teal-400",
+                activities: [
+                    { 
+                        question: "12 ÷ 4 = ?", 
+                        correctAnswer: 3, 
+                        options: [2, 3, 4, 6],
+                        story: "الأرانب جياع! عندنا 12 جزرة و4 أرانب. كم جزرة لكل أرنب؟",
+                        visual: "🐰🐰🐰🐰 مع 🥕🥕🥕🥕🥕🥕🥕🥕🥕🥕🥕🥕"
+                    },
+                    { 
+                        question: "15 ÷ 3 = ?", 
+                        correctAnswer: 5, 
+                        options: [4, 5, 6, 7],
+                        story: "الأصدقاء يريدون تقاسم الحلوى! كم حبة لكل واحد؟",
+                        visual: "👧👦🧒 مع 🍬🍬🍬🍬🍬🍬🍬🍬🍬🍬🍬🍬🍬🍬🍬"
+                    }
+                ]
+            }
+        ];
+
+        // دوال التحكم
+        function handleGenderSelect(gender) {
+            gameState.playerData.gender = gender;
+            gameState.currentState = 'name';
+            saveGame();
+            render();
+        }
+
+        function handleNameSubmit() {
+            if (gameState.playerData.name && gameState.playerData.name.trim() !== '') {
+                gameState.currentState = 'age';
+                saveGame();
+                render();
+            }
+        }
+
+        function handleAgeSubmit() {
+            const ageNum = parseInt(gameState.playerData.age);
+            if (!isNaN(ageNum) && ageNum >= 5 && ageNum <= 10) {
+                gameState.currentState = 'level';
+                saveGame();
+                render();
+            }
+        }
+
+        function handleLevelSubmit() {
+            if (gameState.playerData.level && gameState.playerData.level !== '') {
+                gameState.currentState = 'kingdoms';
+                saveGame();
+                render();
+            }
+        }
+
+        function startKingdom(kingdomIndex) {
+            // حساب مؤشر النشاط الأول في المملكة المحددة
+            let activityIndex = 0;
+            for (let i = 0; i < kingdomIndex; i++) {
+                activityIndex += kingdoms[i].activities.length;
+            }
+            gameState.gameStage = activityIndex;
+            gameState.score = 0;
+            gameState.stars = 0;
+            gameState.gems = 0;
+            gameState.selectedAnswer = null;
+            gameState.showStory = false;
+            gameState.currentState = 'playing';
+            saveGame();
+            render();
+        }
+
+        function handleAnswerSelect(answer) {
+            gameState.selectedAnswer = answer;
+            render();
+        }
+
+        function submitAnswer() {
+            if (gameState.selectedAnswer === null) return;
+            
+            const currentActivity = getCurrentActivity();
+            if (!currentActivity) return;
+
+            // مقارنة صحيحة للقيم
+            const isCorrect = gameState.selectedAnswer.toString() === currentActivity.activity.correctAnswer.toString();
+            
+            if (isCorrect) {
+                gameState.score += 10;
+                gameState.stars += 3;
+                gameState.gems += 1;
+
+                // فتح الممالك الجديدة بعد إكمال جميع أنشطة المملكة الحالية
+                const totalActivitiesInKingdom = currentActivity.kingdom.activities.length;
+                const currentKingdomStart = getActivityStartIndex(currentActivity.kingdomIndex);
+                const currentActivityIndex = gameState.gameStage - currentKingdomStart;
+                
+                if (currentActivityIndex === totalActivitiesInKingdom - 1) {
+                    if (currentActivity.kingdomIndex + 1 < kingdoms.length) {
+                        if (!gameState.unlockedWorlds.includes(currentActivity.kingdomIndex + 1)) {
+                            gameState.unlockedWorlds.push(currentActivity.kingdomIndex + 1);
+                        }
+                    }
+                }
+
+                saveGame();
+
+                // الانتقال للنشاط التالي أو إنهاء اللعبة
+                const totalActivities = kingdoms.reduce((sum, k) => sum + k.activities.length, 0);
+                if (gameState.gameStage < totalActivities - 1) {
+                    setTimeout(() => {
+                        gameState.gameStage++;
+                        gameState.selectedAnswer = null;
+                        gameState.showStory = false;
+                        render();
+                    }, 2000);
+                } else {
+                    setTimeout(() => {
+                        gameState.currentState = 'celebration';
+                        render();
+                    }, 2000);
+                }
+            } else {
+                // إعادة المحاولة دون عقاب
+                setTimeout(() => {
+                    gameState.selectedAnswer = null;
+                    render();
+                }, 1500);
+            }
+        }
+
+        function resetGame() {
+            gameState = {
+                currentState: 'gender',
+                playerData: { gender: '', name: '', age: '', level: '' },
+                gameStage: 0,
+                score: 0,
+                stars: 0,
+                gems: 0,
+                selectedAnswer: null,
+                showStory: false,
+                unlockedWorlds: [0]
+            };
+            SaveManager.clear();
+            render();
+        }
+
+        function goBackToPrevious() {
+            const previousState = gameState.currentState;
+            
+            if (gameState.currentState === 'name') {
+                gameState.currentState = 'gender';
+            } else if (gameState.currentState === 'age') {
+                gameState.currentState = 'name';
+            } else if (gameState.currentState === 'level') {
+                gameState.currentState = 'age';
+            } else if (gameState.currentState === 'kingdoms') {
+                gameState.currentState = 'level';
+            } else if (gameState.currentState === 'playing') {
+                gameState.currentState = 'kingdoms';
+                // حفظ التقدم عند الرجوع
+                saveGame();
+            } else if (gameState.currentState === 'celebration') {
+                gameState.currentState = 'kingdoms';
+            }
+            
+            if (previousState !== gameState.currentState) {
+                saveGame();
+                render();
+            }
+        }
+
+        function goToMainMenu() {
+            resetGame();
+        }
+
+        function toggleStory() {
+            gameState.showStory = !gameState.showStory;
+            render();
+        }
+
+        function getCurrentActivity() {
+            let totalActivities = 0;
+            for (let i = 0; i < kingdoms.length; i++) {
+                if (gameState.gameStage < totalActivities + kingdoms[i].activities.length) {
+                    return {
+                        kingdom: kingdoms[i],
+                        activity: kingdoms[i].activities[gameState.gameStage - totalActivities],
+                        kingdomIndex: i
+                    };
+                }
+                totalActivities += kingdoms[i].activities.length;
+            }
+            return null;
+        }
+
+        function getActivityStartIndex(kingdomIndex) {
+            let index = 0;
+            for (let i = 0; i < kingdomIndex; i++) {
+                index += kingdoms[i].activities.length;
+            }
+            return index;
+        }
+
+        function saveGame() {
+            SaveManager.save(gameState);
+        }
+
+        // دوال العرض
+        function renderGenderScreen() {
+            return `
+                <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full text-center mx-auto">
+                    <div class="mb-8">
+                        <h1 class="text-4xl font-bold text-purple-600 mb-2">MathLand Joy</h1>
+                        <h2 class="text-2xl font-semibold text-purple-700 mb-4">عالم الرياضيات السعيدة</h2>
+                        <p class="text-gray-600">هذه اللعبة خصصت لك يا عزيزي من قبل المطور محمد غزال</p>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <h2 class="text-2xl font-semibold text-gray-800">اختر جنسك:</h2>
+                        
+                        <div class="flex space-x-8 justify-center">
+                            <button onclick="handleGenderSelect('ذكر')" 
+                                class="bg-blue-100 hover:bg-blue-200 p-6 rounded-2xl transition-all duration-300 transform hover:scale-105">
+                                <div class="text-6xl mb-2">👦</div>
+                                <span class="text-xl font-semibold text-blue-700">ذكر</span>
+                            </button>
+                            
+                            <button onclick="handleGenderSelect('أنثى')" 
+                                class="bg-pink-100 hover:bg-pink-200 p-6 rounded-2xl transition-all duration-300 transform hover:scale-105">
+                                <div class="text-6xl mb-2">👧</div>
+                                <span class="text-xl font-semibold text-pink-700">أنثى</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderNameScreen() {
+            return `
+                <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full mx-auto">
+                    <div class="text-center mb-6">
+                        <h1 class="text-4xl font-bold text-orange-600 mb-2">مرحباً بك في MathLand Joy!</h1>
+                        <p class="text-gray-600">أخبرنا باسمك الجميل</p>
+                    </div>
+                    
+                    <div class="flex justify-between mb-6">
+                        <button onclick="goBackToPrevious()" 
+                            class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            رجوع
+                        </button>
+                        <button onclick="goToMainMenu()" 
+                            class="bg-purple-200 hover:bg-purple-300 text-purple-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            القائمة الرئيسية
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-lg font-semibold text-gray-700 mb-2 text-right">
+                                الاسم:
+                            </label>
+                            <input type="text" id="nameInput" value="${gameState.playerData.name || ''}" 
+                                oninput="gameState.playerData.name = this.value; render();" 
+                                class="w-full p-4 border-2 border-orange-300 rounded-xl text-lg focus:border-orange-500 focus:outline-none text-right"
+                                placeholder="اكتب اسمك هنا...">
+                        </div>
+                        
+                        <button onclick="handleNameSubmit()" 
+                            ${(!gameState.playerData.name || gameState.playerData.name.trim() === '') ? 'disabled class="w-full bg-gray-300 text-gray-500 py-4 rounded-xl font-bold text-xl cursor-not-allowed"' : 'class="w-full bg-gradient-to-r from-orange-400 to-orange-600 text-white py-4 rounded-xl font-bold text-xl hover:from-orange-500 hover:to-orange-700 transition-all duration-300"'}
+                            >
+                            التالي
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAgeScreen() {
+            return `
+                <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full mx-auto">
+                    <div class="text-center mb-6">
+                        <h1 class="text-4xl font-bold text-teal-600 mb-2">كم عمرك؟</h1>
+                        <p class="text-gray-600">للفئة العمرية من 5 إلى 10 سنوات</p>
+                    </div>
+                    
+                    <div class="flex justify-between mb-6">
+                        <button onclick="goBackToPrevious()" 
+                            class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            رجوع
+                        </button>
+                        <button onclick="goToMainMenu()" 
+                            class="bg-purple-200 hover:bg-purple-300 text-purple-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            القائمة الرئيسية
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-lg font-semibold text-gray-700 mb-2 text-right">
+                                العمر:
+                            </label>
+                            <input type="number" min="5" max="10" id="ageInput" value="${gameState.playerData.age || ''}" 
+                                oninput="gameState.playerData.age = this.value; render();" 
+                                class="w-full p-4 border-2 border-teal-300 rounded-xl text-lg focus:border-teal-500 focus:outline-none text-right"
+                                placeholder="أدخل عمرك...">
+                        </div>
+                        
+                        <button onclick="handleAgeSubmit()" 
+                            ${(isNaN(parseInt(gameState.playerData.age)) || parseInt(gameState.playerData.age) < 5 || parseInt(gameState.playerData.age) > 10 || !gameState.playerData.age) ? 'disabled class="w-full bg-gray-300 text-gray-500 py-4 rounded-xl font-bold text-xl cursor-not-allowed"' : 'class="w-full bg-gradient-to-r from-teal-400 to-teal-600 text-white py-4 rounded-xl font-bold text-xl hover:from-teal-500 hover:to-teal-700 transition-all duration-300"'}
+                            >
+                            التالي
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLevelScreen() {
+            return `
+                <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full mx-auto">
+                    <div class="text-center mb-6">
+                        <h1 class="text-4xl font-bold text-indigo-600 mb-2">اختر مستوى الصعوبة</h1>
+                        <p class="text-gray-600">سيتم تخصيص المحتوى حسب عمرك تلقائيًا!</p>
+                    </div>
+                    
+                    <div class="flex justify-between mb-6">
+                        <button onclick="goBackToPrevious()" 
+                            class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            رجوع
+                        </button>
+                        <button onclick="goToMainMenu()" 
+                            class="bg-purple-200 hover:bg-purple-300 text-purple-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            القائمة الرئيسية
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-lg font-semibold text-gray-700 mb-4 text-right">
+                                المستوى:
+                            </label>
+                            <select id="levelSelect" onchange="gameState.playerData.level = this.value; render();" 
+                                class="w-full p-4 border-2 border-indigo-300 rounded-xl text-lg focus:border-indigo-500 focus:outline-none text-right">
+                                <option value="">اختر المستوى...</option>
+                                <option value="easy" ${gameState.playerData.level === 'easy' ? 'selected' : ''}>مبتدئ (5-6 سنوات)</option>
+                                <option value="medium" ${gameState.playerData.level === 'medium' ? 'selected' : ''}>متوسط (7-8 سنوات)</option>
+                                <option value="hard" ${gameState.playerData.level === 'hard' ? 'selected' : ''}>متقدم (9-10 سنوات)</option>
+                            </select>
+                        </div>
+                        
+                        <button onclick="handleLevelSubmit()" 
+                            ${(!gameState.playerData.level || gameState.playerData.level === '') ? 'disabled class="w-full bg-gray-300 text-gray-500 py-4 rounded-xl font-bold text-xl cursor-not-allowed"' : 'class="w-full bg-gradient-to-r from-indigo-400 to-indigo-600 text-white py-4 rounded-xl font-bold text-xl hover:from-indigo-500 hover:to-indigo-700 transition-all duration-300"'}
+                            >
+                            ابدأ المغامرة!
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderKingdomsScreen() {
+            let kingdomsHTML = '';
+            kingdoms.forEach((kingdom, index) => {
+                const isUnlocked = gameState.unlockedWorlds.includes(index);
+                if (isUnlocked) {
+                    kingdomsHTML += `
+                        <div class="${kingdom.color} rounded-2xl p-6 text-white shadow-lg">
+                            <div class="text-4xl mb-3">${kingdom.icon}</div>
+                            <h3 class="text-2xl font-bold mb-2">${kingdom.title}</h3>
+                            <p class="text-lg opacity-90">${kingdom.description}</p>
+                            <button onclick="startKingdom(${index})" 
+                                class="mt-4 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg text-white font-semibold transition-all duration-300">
+                                ابدأ المغامرة!
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    kingdomsHTML += `
+                        <div class="${kingdom.color} rounded-2xl p-6 text-white shadow-lg opacity-50">
+                            <div class="text-4xl mb-3">🔒</div>
+                            <h3 class="text-2xl font-bold mb-2">مغلق</h3>
+                            <p class="text-lg opacity-90">أكمل الممالك السابقة أولًا!</p>
+                        </div>
+                    `;
+                }
+            });
+
+            return `
+                <div class="max-w-6xl mx-auto">
+                    <div class="text-center mb-6 pt-6">
+                        <h1 class="text-5xl font-bold text-blue-700 mb-2">مرحباً، ${gameState.playerData.name || 'لاعب'}! 👋</h1>
+                        <p class="text-xl text-blue-600">مرحباً بك في عالم MathLand Joy!</p>
+                    </div>
+                    
+                    <div class="flex justify-center mb-6">
+                        <button onclick="goToMainMenu()" 
+                            class="bg-purple-200 hover:bg-purple-300 text-purple-700 px-6 py-3 rounded-lg font-semibold transition-all duration-300">
+                            العودة للقائمة الرئيسية
+                        </button>
+                    </div>
+                    
+                    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                        ${kingdomsHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPlayingScreen() {
+            const currentActivity = getCurrentActivity();
+            if (!currentActivity) {
+                gameState.currentState = 'kingdoms';
+                saveGame();
+                render();
+                return '';
+            }
+
+            const isCorrect = gameState.selectedAnswer !== null && 
+                gameState.selectedAnswer.toString() === currentActivity.activity.correctAnswer.toString();
+            const isWrong = gameState.selectedAnswer !== null && 
+                gameState.selectedAnswer.toString() !== currentActivity.activity.correctAnswer.toString();
+
+            let optionsHTML = '';
+            currentActivity.activity.options.forEach((option, index) => {
+                const isSelected = gameState.selectedAnswer !== null && 
+                    gameState.selectedAnswer.toString() === option.toString();
+                const bgColor = isSelected ? 
+                    (isCorrect ? 'bg-green-500 text-white' : 'bg-red-500 text-white') : 
+                    'bg-gradient-to-r from-purple-400 to-pink-400 text-white hover:from-purple-500 hover:to-pink-500';
+                const cursorClass = gameState.selectedAnswer !== null ? 'cursor-not-allowed' : 'cursor-pointer';
+                const displayText = typeof option === 'string' ? option.substring(0, 3) : option;
+                
+                optionsHTML += `
+                    <button onclick="${gameState.selectedAnswer === null ? `handleAnswerSelect('${encodeURIComponent(option)}')` : ''}" 
+                        class="w-16 h-16 rounded-full text-xl font-bold transition-all duration-300 transform hover:scale-110 ${bgColor} ${cursorClass} flex items-center justify-center">
+                        ${displayText}
+                    </button>
+                `;
+            });
+
+            return `
+                <div class="max-w-2xl mx-auto">
+                    <div class="flex justify-between mb-4 pt-4">
+                        <button onclick="goBackToPrevious()" 
+                            class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            رجوع للقائمة
+                        </button>
+                        <button onclick="goToMainMenu()" 
+                            class="bg-purple-200 hover:bg-purple-300 text-purple-700 px-4 py-2 rounded-lg font-semibold transition-all duration-300">
+                            القائمة الرئيسية
+                        </button>
+                    </div>
+                    
+                    <div class="flex justify-between items-center mb-6">
+                        <div class="bg-white rounded-full px-4 py-2">
+                            <span class="font-bold text-gray-700">اللاعب: ${gameState.playerData.name || 'لاعب'}</span>
+                        </div>
+                        <div class="flex items-center space-x-2 bg-white rounded-full px-4 py-2">
+                            <span class="text-yellow-500">⭐</span>
+                            <span class="font-bold text-gray-700">${gameState.stars}</span>
+                            <span class="text-blue-500">💎</span>
+                            <span class="font-bold text-gray-700">${gameState.gems}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="${currentActivity.kingdom.color} rounded-3xl p-6 text-white text-center shadow-2xl mb-8">
+                        <div class="text-5xl mb-3">${currentActivity.kingdom.icon}</div>
+                        <h2 class="text-2xl font-bold mb-2">${currentActivity.kingdom.title}</h2>
+                        <p class="text-lg">${currentActivity.kingdom.description}</p>
+                        
+                        <button onclick="toggleStory()" 
+                            class="mt-3 bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg text-white font-medium transition-all duration-300 text-sm">
+                            ${gameState.showStory ? 'إخفاء القصة' : 'اقرأ القصة! 📖'}
+                        </button>
+                        
+                        ${gameState.showStory ? `
+                            <div class="mt-3 p-2 bg-white/20 rounded-lg text-white text-sm">
+                                <p>${currentActivity.activity.story}</p>
+                            </div>
+                        ` : ''}
+                    </div>
+                    
+                    <div class="bg-white rounded-3xl p-6 shadow-2xl text-center">
+                        <div class="mb-6">
+                            <h3 class="text-xl font-bold text-gray-800 mb-3">حل هذا التحدي!</h3>
+                            <div class="text-4xl font-bold text-purple-600 mb-4">
+                                ${currentActivity.activity.question}
+                            </div>
+                            
+                            ${currentActivity.activity.visual ? `
+                                <div class="mb-3 text-xl">
+                                    ${currentActivity.activity.visual}
+                                </div>
+                            ` : ''}
+                            
+                            <div class="flex flex-wrap justify-center gap-3">
+                                ${optionsHTML}
+                            </div>
+                            
+                            ${isCorrect ? `
+                                <div class="mt-3 text-green-600 font-bold text-xl animate-bounce-slow">
+                                    رائع! أنت ذكي جدًا! 🎉
+                                </div>
+                            ` : ''}
+                            ${isWrong ? `
+                                <div class="mt-3 text-red-600 font-bold text-xl">
+                                    حاول مرة أخرى! 💪
+                                </div>
+                            ` : ''}
+                        </div>
+                        
+                        ${gameState.selectedAnswer === null ? `
+                            <p class="text-gray-600 mt-4">اختر إجابتك أولاً</p>
+                        ` : `
+                            <button onclick="submitAnswer()" 
+                                class="bg-gradient-to-r from-green-400 to-blue-500 text-white px-6 py-3 rounded-xl font-bold text-lg hover:from-green-500 hover:to-blue-600 transition-all duration-300 transform hover:scale-105 mt-4">
+                                تأكيد الإجابة ✅
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCelebrationScreen() {
+            return `
+                <div class="bg-white rounded-3xl shadow-2xl p-6 max-w-md w-full text-center mx-auto">
+                    <div class="text-7xl mb-4">🎉</div>
+                    <h1 class="text-3xl font-bold text-orange-600 mb-2">مبارك يا ${gameState.playerData.name || 'لاعب'}! 🌟</h1>
+                    <p class="text-lg text-gray-700 mb-4">أكملت جميع مغامرات MathLand Joy!</p>
+                    
+                    <div class="bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl p-4 mb-4">
+                        <div class="flex justify-center items-center space-x-3 mb-2">
+                            <span class="text-yellow-500 text-xl">⭐</span>
+                            <span class="text-2xl font-bold text-purple-700">${gameState.stars}</span>
+                            <span class="text-blue-500 text-xl">💎</span>
+                            <span class="text-2xl font-bold text-blue-700">${gameState.gems}</span>
+                            <span class="text-yellow-600 text-xl">🏆</span>
+                        </div>
+                        <p class="text-base text-gray-600">لقد حصلت على ${gameState.score} نقطة!</p>
+                    </div>
+                    
+                    <div class="flex justify-center mb-4">
+                        <button onclick="goBackToPrevious()" 
+                            class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1 rounded-lg font-medium transition-all duration-300 mx-1">
+                            رجوع
+                        </button>
+                        <button onclick="goToMainMenu()" 
+                            class="bg-purple-200 hover:bg-purple-300 text-purple-700 px-3 py-1 rounded-lg font-medium transition-all duration-300 mx-1">
+                            القائمة الرئيسية
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <button onclick="gameState.currentState='kingdoms'; saveGame(); render();" 
+                            class="w-full bg-gradient-to-r from-green-400 to-blue-500 text-white py-2 rounded-xl font-bold hover:from-green-500 hover:to-blue-600 transition-all duration-300">
+                            استكشف ممالك جديدة! 🌍
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            let content = '';
+            switch(gameState.currentState) {
+                case 'gender':
+                    content = renderGenderScreen();
+                    break;
+                case 'name':
+                    content = renderNameScreen();
+                    break;
+                case 'age':
+                    content = renderAgeScreen();
+                    break;
+                case 'level':
+                    content = renderLevelScreen();
+                    break;
+                case 'kingdoms':
+                    content = renderKingdomsScreen();
+                    break;
+                case 'playing':
+                    content = renderPlayingScreen();
+                    break;
+                case 'celebration':
+                    content = renderCelebrationScreen();
+                    break;
+                default:
+                    content = renderGenderScreen();
+            }
+            document.getElementById('app').innerHTML = content;
+        }
+    </script>
+</body>
+</html>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#8b5cf6">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
